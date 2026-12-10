@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Звёздный парус</title>
+<meta name="claude:search" content="Романтическая пиратская игра-сказка: летучий корабль плывёт по облакам, капитан собирает звёзды для принцессы Лунного маяка. Четыре главы от заката до ночной грозы, письма между героями, бутылки с записками, созвездия загораются на небе, каждая звезда играет ноту мелодии, финальный бой с флагманом курсантов и два финала. Управление пальцем, мышью или стрелками; похоже на сайд-скроллер в духе сказочной книжки.">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lobster&family=Marck+Script&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: tender, fairy-tale, a little mischievous
+   IDEA: a storybook of sky-pirate love letters — each chapter a painted page, each letter a sealed envelope
+   PICTURE: the living playfield: paper-cut cloud layers, a flying pirate ship, constellations lighting up
+   COLOUR and TYPE: sunset coral by day, deep plum night; gold stars; Lobster titles, Nunito text, Marck Script letters
+   LAYOUT: slim title row, wide stage filling the screen, story cards and letters laid over the sky */
+:root{color-scheme:light dark;--bg:light-dark(#ec8670,#160e22);--ink:light-dark(#2a1020,#fbe8ee);--soft:light-dark(#4f1d2c,#c9a9b8);--deep:light-dark(#b85a4a,#05020a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+html.tg .top{padding:6px 10px}html.tg .top h1{font-size:24px}html.tg .top p,html.tg .hint{display:none}html.tg .mute{min-height:38px;padding:0 12px}
+html.tg .stage{width:calc(100% - 8px);height:calc(var(--tg-viewport-stable-height,100vh) - 58px);border-radius:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1000px;margin:0 auto;padding:10px 16px}
+.top h1{margin:0;font:400 clamp(28px,6vw,40px)/1.05 Lobster,cursive}
+.top p{margin:2px 0 0;color:var(--soft);font-size:14px}
+.mute{flex:none;min-height:44px;padding:0 16px;border-radius:999px;border:2px solid currentColor;background:transparent;color:var(--ink);font-size:14px;font-weight:700}
+</style>
+<header class="top">
+  <div><h1>Звёздный парус</h1><p>Пиратская сказка о любви, звёздах и облаках</p></div>
+  <button class="mute" id="mute" type="button" aria-pressed="true">Звук: вкл</button>
+</header>
+
+<style>
+.stage{position:relative;width:min(100% - 16px,1000px);height:clamp(380px,74vh,640px);height:clamp(380px,74svh,640px);margin:0 auto;border-radius:20px;overflow:hidden;background:#f58f8a;box-shadow:0 0 0 3px rgba(255,255,255,.7),0 18px 44px var(--deep);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.ov{position:absolute;inset:0;display:flex;padding:14px;overflow:auto;background:rgba(20,8,30,.32)}
+.ov.hide{display:none}
+.card{width:min(100%,460px);margin:auto;padding:20px 22px 18px;border-radius:16px;background:rgba(24,12,40,.86);color:#fdf0f4;box-shadow:0 14px 40px rgba(0,0,0,.35)}
+.card h2{margin:0 0 10px;font:400 clamp(28px,6vw,40px)/1.05 Lobster,cursive;text-wrap:balance}
+.card p{margin:0 0 10px}
+.card .kick{margin:0 0 4px;font-size:13px;font-weight:700;opacity:.75}
+.letter{position:relative;background:#fbf0dc;color:#1f2a5c;font:21px/1.35 "Marck Script",cursive;transform:rotate(-.6deg);background-image:repeating-linear-gradient(transparent 0 27px,rgba(31,42,92,.08) 27px 28px)}
+.letter .kick{font:700 13px Nunito,sans-serif;color:#7a3a52;opacity:1}
+.letter .sign{text-align:right;margin-right:56px}
+.seal{position:absolute;right:16px;bottom:-12px;width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ff8098,#b3173a);color:#fff;display:grid;place-items:center;font:22px Lobster,cursive;box-shadow:0 3px 8px rgba(0,0,0,.3)}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.btn{min-height:48px;padding:0 22px;border:0;border-radius:999px;background:#ffd1dc;color:#2a1020;font:700 16px Nunito,sans-serif}
+.btn.alt{background:transparent;border:2px solid currentColor;color:inherit}
+.letter .btn{background:#1f2a5c;color:#fff}.letter .btn.alt{background:transparent;color:#1f2a5c}
+.toast{position:absolute;left:50%;top:clamp(62px,15%,96px);transform:translateX(-50%);width:min(92%,460px);padding:8px 14px;border-radius:12px;background:rgba(24,12,40,.8);color:#fff;font-size:14.5px;line-height:1.35;pointer-events:none;opacity:0;transition:opacity .3s}
+.toast.on{opacity:1}
+.toast b{display:block;font-size:13px}
+</style>
+<main class="stage" id="stage">
+  <canvas id="cv" aria-label="Небо с облаками и кораблём"></canvas>
+  <div class="toast" id="toast" aria-live="polite"></div>
+  <div class="ov" id="ov"><div class="card" id="card"><h2>Звёздный парус</h2><p>Небо загружается…</p></div></div>
+</main>
+
+<style>
+.hint{max-width:1000px;margin:12px auto 18px;padding:0 16px;text-align:center;color:var(--soft);font-size:14px;text-wrap:balance}
+.tch{display:none}
+@media (pointer:coarse){.tch{display:inline}.kbd{display:none}}
+</style>
+<p class="hint"><span class="kbd">Мышь, стрелки или WASD — вести корабль · P — пауза. Кот Фитиль стреляет из пушки сам.</span><span class="tch">Тяни пальцем в любом месте неба — корабль повторит движение. Кот Фитиль стреляет из пушки сам.</span></p>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d'),ov=$('ov'),card=$('card'),toastEl=$('toast'),mb=$('mute');
+const H=400,TAU=Math.PI*2,R=(a,b)=>a+Math.random()*(b-a),cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+let W=600;
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const calm=window.matchMedia?matchMedia('(prefers-reduced-motion: reduce)').matches:false;
+let muted=store.get('zp-mute')==='1';
+const tg=window.Telegram&&window.Telegram.WebApp,inTg=!!(tg&&tg.platform&&tg.platform!=='unknown');
+if(inTg){document.documentElement.classList.add('tg');try{tg.ready();tg.expand();if(tg.disableVerticalSwipes)tg.disableVerticalSwipes();tg.setHeaderColor('#160e22');tg.setBackgroundColor('#160e22')}catch(e){}document.documentElement.style.setProperty('--bg','#160e22');document.documentElement.style.setProperty('--ink','#fbe8ee')}
+function hap(k){if(!inTg||!tg.HapticFeedback)return;try{const h=tg.HapticFeedback;if(k==='sel')h.selectionChanged();else if(k==='err')h.notificationOccurred('error');else if(k==='ok')h.notificationOccurred('success');else h.impactOccurred('medium')}catch(e){}}
+
+/* ---------- story data ---------- */
+const SPK={rumb:['Попугай Румб','#8be38b'],iskra:['Искра','#ffd84d'],fitil:['Кот Фитиль','#ffb37a'],nord:['Старый Норд','#a9e6ff'],vika:['Виктория Чернявка','#ff6b81']};
+const HEARTC=Array.from({length:11},(_,i)=>{const a=i/10*TAU,hx=16*Math.sin(a)**3,hy=-(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a));return[.5+hx/80,.45+hy/40]});
+const CH=[
+ {name:'Закатные облака',intro:'Солнце садится в розовую вату, первые звёзды дрожат над горизонтом. Самое время учиться их ловить.',len:50,speed:100,gap:[2.3,3.2],sky:['#f07f7f','#ffb08f','#ffdcae'],storm:['#7b6f8f','#5a4f70'],bgc:['#fff0e8','#f6b9aa'],far:'#ffd2bf',floor:['#fff3ec','#f7c3b4'],body:'sun',w:[7,1.2,.5,.7],cadFrom:28,
+  cname:'Ласточка',con:[[.05,.62],[.18,.42],[.3,.55],[.42,.35],[.55,.5],[.66,.28],[.8,.4],[.93,.22]],
+  say:[[1,'rumb','Кар! Веди корабль пальцем или мышью. Звёзды сами в трюм не прыгнут!'],[9,'iskra','Каждая звезда — нота её песни. Собери все, и песня прозвучит целиком.'],[17,'rumb','Тёмные тучи не трогай — порвут паруса!'],[26,'fitil','Мррр… курсанты на горизонте. Пушка заряжена, стреляю сам.'],[36,'rumb','Серебряные полосы — ветер Старого Норда. Пролетишь сквозь них, и звёзды сами потянутся к парусам!']]},
+ {name:'Звёздная ночь',intro:'Небо тёмное, как бархат. Курсанты Чернявки уже вышли в ночной патруль.',len:58,speed:112,gap:[2.1,3],sky:['#0a1035','#1b2763','#34468c'],storm:['#2a2f52','#1a1e3a'],bgc:['#5d6db3','#3f4c8e'],far:'#2c3a78',floor:['#7d8cc9','#5a68a8'],body:'moon',dots:1,w:[6,1.4,1.5,.7],cadFrom:6,
+  cname:'Корона',con:[[.12,.75],[.2,.3],[.33,.6],[.5,.12],[.67,.6],[.8,.3],[.88,.75],[.12,.75]],
+  say:[[2,'iskra','Смотри, капитан: собранные звёзды загораются на небе созвездием.'],[14,'vika','Воробей! Сдавайся — и, может быть, я оставлю тебе шляпу.'],[30,'fitil','Мррр. Курсанты стреляют молниями. Уворачивайся, а я отвечу.'],[46,'vika','Курсанты, огонь! Пират не должен долететь до маяка.']]},
+ {name:'Грозовой фронт',intro:'Тучи тяжелы от молний, ветер воет, как стая волков. Только Старый Норд знает, как здесь пройти.',len:62,speed:120,gap:[2,2.8],sky:['#1d2029','#363b49','#575e6e'],storm:['#3a3e4c','#22252f'],bgc:['#7d8594','#5a6170'],far:'#454b59',floor:['#8a92a1','#666d7c'],body:'none',zap:1,w:[5,2.6,1.3,1.4],cadFrom:8,
+  cname:'Якорь',con:[[.5,.05],[.5,.8],[.3,.6],[.38,.82],[.5,.8],[.62,.82],[.7,.6]],
+  say:[[2,'nord','Держись моего ветра, капитан. Мои порывы притянут к тебе звёзды.'],[10,'rumb','Тучи искрят — сейчас ударит молния! Уходи из-под них!'],[30,'vika','Ночь без звёзд — небо без надежды. И тогда все корабли будут слушаться только меня.'],[50,'fitil','Хвост опалил. Но пушка цела. Мррр.']]},
+ {name:'Лунный маяк',intro:'Впереди башня принцессы — и чёрные паруса флагмана «Гроза».',len:40,speed:122,gap:[2,2.8],sky:['#0c1a38','#1f3a6c','#4a6ea4'],storm:['#2a3350','#1a2138'],bgc:['#8ea8d4','#6481b5'],far:'#34507f',floor:['#a8bde3','#7f98c8'],body:'moon',dots:1,boss:1,w:[6,1.2,1.7,.8],cadFrom:4,
+  cname:'Сердце',con:HEARTC,
+  say:[[2,'iskra','Я вижу маяк! Она зажгла фонарь на самой высокой башне.'],[24,'rumb','Флагман «Гроза» по курсу! Держись, капитан!']]}
+];
+const PRO=[
+ {h:'Звёздный парус',p:['Над морем облаков, где ветер пахнет мятой и грозой, стоит Лунный маяк. Каждую ночь принцесса Ириночка зажигает на небе звёзды, чтобы ни один корабль не сбился с пути.']},
+ {p:['Капитан Максим-Джек Воробей — гроза облачных торговцев и самый безнадёжный романтик неба. Однажды он пробрался на маяк и украл самую яркую звезду из короны принцессы.','Всем говорил — ради добычи. На самом деле — чтобы у него остался кусочек её света.']},
+ {p:['В ту же ночь за ним погнались курсанты Грозовой академии во главе с Викторией Чернявкой. Их громовые пушки били так, что звёзды посыпались с неба, как бусины с порванной нитки. Маяк погас.']},
+ {p:['Теперь небо тёмное, и корабли теряются в тумане. Капитан поднял паруса «Перистой ласточки». С ним ворчливый попугай Румб, облачный кот Фитиль и Искра — та самая звезда, она живёт в фонаре на носу.','Он соберёт все звёзды и вернёт их Ириночке. А заодно скажет то, что так и не решился сказать.']}
+];
+const LIN=[
+ 'Капитан Воробей!\nВы украли мою звезду и погасили небо. Не думайте, что я вас жду. Я просто каждый вечер смотрю на горизонт — по привычке.\nP.S. Если вернёте хоть одну звезду, я, так и быть, прочитаю ваш ответ.',
+ 'Звёзды пришли. Я повесила их над балконом — сразу стало теплее.\nВаше письмо я прочитала три раза. Только чтобы проверить ошибки.\nБудьте осторожны: Чернявка ищет вас в Звёздной ночи.',
+ 'Капитан, я узнала, чего хочет Чернявка. Ей нужна вечная ночь: если на небе не останется звёзд, все корабли будут слушаться только огней Грозовой академии.\nНе лезьте в грозу один… Хотя кого я обманываю — всё равно полезете. Возвращайтесь. Это приказ принцессы.',
+ 'Я зажгла фонарь на самой высокой башне, чтобы вы меня нашли.\nЧернявка увела флагман «Гроза» к маяку. Максим… я жду. И не только звёзды.'
+];
+const LOUT=[
+ 'Ваше высочество!\nВозвращаю первые звёзды, остальные на подходе.\nПризнаюсь: звезду я взял не ради добычи. Ваш свет — единственное, что я так и не научился отпускать.',
+ 'Ириночка, сегодня звёзды сложились в корону. Кажется, небо тоже по вам скучает.\nКурсанты близко, но «Ласточка» быстрее. Ждите меня после грозы.',
+ 'Прошли грозу. Норд передаёт вам поклон, Фитиль опалил хвост, Румб ворчит.\nА я считаю облака до маяка. Осталось совсем немного.'
+];
+const NOTES=[
+ 'Они познакомились на балу ветров. Капитан трижды наступил принцессе на ногу и так и не извинился — от волнения забыл все слова.',
+ 'Ириночка научила его находить Полярную звезду. Он сказал, что ему гораздо проще находить её саму.',
+ 'Каждую весну на балкон маяка прилетала бумажная ласточка без подписи. Принцесса всегда знала, от кого она.',
+ 'Однажды он принёс ей облако в банке. К утру облако растаяло, но банку она хранит до сих пор.',
+ 'Попугай Румб клянётся, что капитан каждый вечер репетирует признание перед зеркалом. Пока безуспешно.',
+ 'Принцесса нарисовала на карте неба самый короткий путь от его корабля до её маяка. Карта висит у её кровати.',
+ 'Фитиль говорит, что капитан засыпает, только когда видит свет Искры. Фитиль врёт редко.',
+ 'Звёзды на небе — это её письма. Он просто учится их читать.'
+];
+const HAPPY={kick:'Финал',h:'Два капитана',p:['Последняя звезда встала на место, и Лунный маяк вспыхнул так ярко, что облака стали серебряными. Ириночка выбежала на причал.','Капитан снял шляпу и открыл фонарь. Искра взлетела и вернулась в корону.','— Вы опоздали на целую ночь, — сказала принцесса.','— Зато привёз вам всё небо, — ответил Максим-Джек.','Румб уверяет, что в этот момент капитан впервые не нашёл слов. А на рассвете «Перистая ласточка» ушла в рейс уже с двумя капитанами на мостике.']};
+const BITTER={kick:'Финал',h:'Обещание',p:['Звёзд оказалось слишком мало, и маяк засветился лишь вполсилы. Ириночка смотрела на капитана с балкона, а он на неё — с палубы.','— Небо ещё тёмное, — сказала она. — Найдите остальные.','— Найду. И вернусь, — пообещал он.','Искра осталась в фонаре — как обещание. «Перистая ласточка» снова подняла паруса: где-то впереди ещё горят потерянные звёзды.']};
+
+/* ---------- sound ---------- */
+let AC=null,NB=null;
+function audioInit(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)();NB=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}catch(e){AC=null}}if(AC&&AC.state==='suspended'){try{AC.resume()}catch(e){}}}
+function tone(f,d,type,v,f2,dl){if(!AC||muted)return;const t=AC.currentTime+(dl||0),o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(1e-4,t);g.gain.exponentialRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(1e-4,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d+.02)}
+function noise(d,v,type,f0,f1){if(!AC||muted)return;const t=AC.currentTime,s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=NB;f.type=type;f.frequency.setValueAtTime(f0,t);f.frequency.exponentialRampToValueAtTime(f1,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(1e-4,t+d);s.connect(f).connect(g).connect(AC.destination);s.start(t);s.stop(t+d)}
+const MEL=[76,79,81,79,76,74,72,74,76,79,84,81,79,76,74,72];
+function note(m,dl){const f=440*2**((m-69)/12);tone(f,1.1,'sine',.07,0,dl);tone(f*2,.35,'triangle',.016,0,dl)}
+const crack=()=>noise(.5,.22,'highpass',3500,700),whoosh=()=>noise(.8,.07,'bandpass',300,2200),thud=()=>noise(.4,.25,'lowpass',1200,60);
+function muteLbl(){mb.textContent=muted?'Звук: выкл':'Звук: вкл';mb.setAttribute('aria-pressed',String(!muted))}
+mb.onclick=()=>{muted=!muted;store.set('zp-mute',muted?'1':'0');muteLbl();audioInit()};muteLbl();
+
+/* ---------- save ---------- */
+function loadSave(){try{const s=JSON.parse(store.get('zp-save')||'null');if(s&&Number.isInteger(s.ch)&&Array.isArray(s.res)&&Array.isArray(s.notes))
+ return{ch:cl(s.ch,0,4),res:s.res.slice(0,4).map(a=>Array.isArray(a)?[+a[0]||0,+a[1]||0]:[0,0]),notes:s.notes.filter(n=>Number.isInteger(n)&&n>=0&&n<8),kos:+s.kos||0}}catch(e){}
+ return{ch:0,res:[],notes:[],kos:0}}
+let save=loadSave();const persist=()=>store.set('zp-save',JSON.stringify(save));
+
+/* ---------- world ---------- */
+let st='title',G=null,ci=0,keys={},target=null,drag=null,last=0,toastT=0;
+const shipS=()=>cl(W/680,.68,.92),bS=()=>cl(W/640,.55,.95);
+function fit(){const r=cv.getBoundingClientRect(),d=Math.min(window.devicePixelRatio||1,2);cv.width=Math.max(1,Math.round(r.width*d));cv.height=Math.max(1,Math.round(r.height*d));W=cl(H*r.width/Math.max(1,r.height),240,760)}
+const ro=new ResizeObserver(fit);ro.observe(cv);fit();
+const mkShape=r=>Array.from({length:6},(_,i)=>({x:(i-2.5)*r*.42,y:-Math.sin((i+.5)/6*Math.PI)*r*.35+R(-3,3),r:r*R(.42,.6)}));
+const mkBg=(lay,x)=>({x:x??R(0,W),y:lay?R(H*.4,H*.72):R(H*.18,H*.5),s:lay?R(.9,1.3):R(.55,.85),sh:mkShape(60)});
+const bg={far:Array.from({length:4},(_,i)=>mkBg(0,i*220)),mid:Array.from({length:3},(_,i)=>mkBg(1,i*260+80)),off:0,flash:0,dots:Array.from({length:42},()=>[Math.random(),Math.random()*.6,R(.6,1.6),R(0,6)])};
+function bgUpdate(dt,v){for(const c of bg.far){c.x-=v*.15*dt;if(c.x<-80)Object.assign(c,mkBg(0,W+80))}
+ for(const c of bg.mid){c.x-=v*.45*dt;if(c.x<-110)Object.assign(c,mkBg(1,W+110))}bg.off+=v*dt;bg.flash=Math.max(0,bg.flash-dt);
+ if(CH[ci].zap&&Math.random()<dt*.12)bg.flash=.18}
+const LH_CLOUD=mkShape(70);
+
+/* ---------- game setup ---------- */
+const PATN={line:6,wave:8,arc:7,heart:12};
+function build(c,i){const ev=[],w=c.w,sum=w.reduce((a,b)=>a+b,0),pats=Object.keys(PATN);let t=2.5,tot=0;
+ while(t<c.len-4){let r=Math.random()*sum,k=0;while(k<3&&r>w[k]){r-=w[k];k++}
+  if(k===2&&t<c.cadFrom)k=0;const y=R(80,H-120);
+  if(k===0){const p=pats[Math.floor(Math.random()*pats.length)];ev.push({t,k:'stars',p,y});tot+=PATN[p]}
+  else if(k===1){const ring=Math.random()<.35;ev.push({t,k:'cloud',y,r:R(28,40),bolt:!!c.zap&&Math.random()<.7,ring});if(ring)tot+=8}
+  else if(k===2)ev.push({t,k:'cadets',n:2+Math.min(i,2)+(Math.random()<.5?1:0),y});
+  else ev.push({t,k:'gust',y});
+  t+=R(c.gap[0],c.gap[1])}
+ ev.push({t:c.len*.38,k:'bottle',id:i*2,y:R(90,H-130)},{t:c.len*.72,k:'bottle',id:i*2+1,y:R(90,H-130)},{t:c.len*.55,k:'patch',y:R(90,H-130)});
+ for(const s of c.say)ev.push({t:s[0],k:'say',who:s[1],txt:s[2]});
+ ev.sort((a,b)=>a.t-b.t);return{ev,tot}}
+function startCh(i){ci=i;const b=build(CH[i],i);
+ G={t:0,ev:b.ev,ei:0,total:b.tot,got:0,mi:0,hp:3,inv:1.5,wind:0,cd:.5,v:CH[i].speed,ship:{x:W*.22,y:H*.45,vy:0},stars:[],clouds:[],cads:[],orbs:[],balls:[],gusts:[],items:[],fx:[],pops:[],chain:[],boss:null,bossOn:false,arrive:-1,dead:false,endT:0,shake:0,flash:0,kos:0,lit:0,litLevel:0};
+ target=null;drag=null;st='play';ov.classList.add('hide');toastEl.classList.remove('on')}
+function say(who,txt){const s=SPK[who];toastEl.innerHTML='<b style="color:'+s[1]+'">'+s[0]+'</b>'+txt;toastEl.classList.add('on');toastT=3.2+txt.length*.03}
+const mkCad=(x,y)=>({x,y,y0:y,t:R(0,6),ph:R(0,6),hp:1,cd:R(1,2.5),hit:0,dead:false});
+function spawnStars(p,y,x0){const add=(x,yy)=>G.stars.push({x,y:cl(yy,30,H-60),ph:R(0,6),dead:false});
+ if(p==='line')for(let i=0;i<6;i++)add(x0+i*34,y);
+ else if(p==='wave')for(let i=0;i<8;i++)add(x0+i*30,y+Math.sin(i*.9)*40);
+ else if(p==='arc')for(let i=0;i<7;i++)add(x0+i*30,y+25-Math.sin(i/6*Math.PI)*50);
+ else for(let i=0;i<12;i++){const a=i/12*TAU;add(x0+40+16*Math.sin(a)**3*2.4,y-(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a))*2.4)}}
+function fireEv(e){const x0=W+30;
+ if(e.k==='stars')spawnStars(e.p,e.y,x0);
+ else if(e.k==='cloud'){const k={x:x0+e.r,y0:e.y,y:e.y,r:e.r,t:R(0,6),bolt:e.bolt,c:R(0,2.6),sh:mkShape(e.r*1.6),zap:false,charge:false,zs:false};G.clouds.push(k);
+  if(e.ring)for(let i=0;i<8;i++){const a=i/8*TAU;G.stars.push({x:k.x+Math.cos(a)*(e.r+34),y:cl(e.y+Math.sin(a)*(e.r+34),30,H-60),ph:R(0,6),dead:false})}}
+ else if(e.k==='cadets'){for(let i=0;i<e.n;i++)G.cads.push(mkCad(x0+i*55,cl(e.y+(i%2?30:-30),50,H-90)))}
+ else if(e.k==='gust')G.gusts.push({x:x0,y:e.y,w:170,h:56,used:false});
+ else if(e.k==='bottle'){G.items.push({k:'b',x:x0,y:e.y,id:e.id,t:0,dead:false});say('rumb',e.id%2?'Кар! Ещё одна бутылка — вдруг там про тебя?':'Бутылка с запиской! Хватай!')}
+ else if(e.k==='patch'){if(G.hp<3)G.items.push({k:'p',x:x0,y:e.y,t:0,dead:false})}
+ else if(e.k==='say')say(e.who,e.txt)}
+function aim(x,y,sp,n,spr){const S=G.ship,a=Math.atan2(S.y-14-y,S.x-x);for(let i=0;i<n;i++){const b=a+(i-(n-1)/2)*spr;G.orbs.push({x,y,vx:Math.cos(b)*sp,vy:Math.sin(b)*sp,dead:false})}}
+function shipHit(x,y,r){const S=G.ship,s=shipS();return[[-20,4,16],[18,4,16],[0,-36,16]].some(([dx,dy,cr])=>Math.hypot(x-S.x-dx*s,y-S.y-dy*s)<r+cr*s)}
+function blast(x,y,s){for(let i=0;i<8+s*8;i++){const a=R(0,TAU),v=R(30,100)*s;G.fx.push({k:'fire',x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:R(.3,.7),m:0,r:R(2.5,6)*s,c:['#fff4b8','#ffc04d','#ff7a2e'][i%3]})}
+ for(let i=0;i<3+s*2;i++)G.fx.push({k:'smoke',x:x+R(-6,6),y:y+R(-6,6),vx:R(-15,15),vy:R(-20,5),l:R(.7,1.2),m:0,r:R(5,10)*s});thud()}
+function sparkle(x,y,c,n){for(let i=0;i<n;i++){const a=R(0,TAU),v=R(40,120);G.fx.push({k:'fire',x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:R(.25,.5),m:0,r:R(1.5,3),c})}}
+function hurt(){if(G.dead||G.inv>0||G.arrive>=0)return;G.hp--;hap('err');G.inv=1.8;G.shake=8;G.flash=.4;thud();
+ const S=G.ship;for(let i=0;i<8;i++)G.fx.push({k:'chip',x:S.x,y:S.y,vx:R(-90,90),vy:R(-120,20),l:R(.5,.9),m:0,r:R(2,4)});
+ if(G.hp<=0){G.dead=true;G.endT=1.4;blast(S.x,S.y,2)}}
+function getStar(s){G.got++;hap('sel');note(MEL[G.mi++%MEL.length]);sparkle(s.x,s.y,'#ffe680',6);G.lit=.6}
+function bossDown(){const B=G.boss;B.dead=true;G.kos+=1;G.orbs=[];for(const e of G.cads){e.dead=true;blast(e.x,e.y,1)}
+ for(let i=0;i<7;i++)G.chain.push({x:B.x+R(-70,70)*bS(),y:B.y+R(-60,20)*bS(),t:.1+i*.15});
+ let tg=G.got,tt=G.total+10;for(let i=0;i<ci;i++){const r=save.res[i]||[0,0];tg+=r[0];tt+=r[1]}G.litLevel=cl(tg/Math.max(1,tt)/.7,.2,1);
+ for(let i=0;i<10;i++)G.stars.push({x:B.x+R(-40,40),y:cl(B.y+R(-80,80),40,H-70),ph:R(0,6),dead:false});G.total+=10;
+ G.arrive=0;say('vika','Это не конец, Воробей! Академия ещё вернётся за вашим небом!')}
+
+/* ---------- update ---------- */
+function update(dt){const c=CH[ci],S=G.ship,ss=shipS();
+ G.t+=dt;G.shake=Math.max(0,G.shake-dt*25);G.flash=Math.max(0,G.flash-dt*1.5);G.inv-=dt;G.wind-=dt;G.lit=Math.max(0,G.lit-dt);
+ const v=c.speed*(G.wind>0?1.2:1);G.v=v;
+ while(G.ei<G.ev.length&&G.ev[G.ei].t<=G.t)fireEv(G.ev[G.ei++]);
+ if(G.dead){G.endT-=dt;if(G.endT<=0){wreck();return}}
+ if(c.boss&&G.t>=c.len&&!G.bossOn){G.bossOn=true;G.boss={x:W+160,y:H*.42,hp:45,max:45,t:0,cd:2.5,mode:0,hit:0,lance:null,half:false,dead:false};say('vika','Мои курсанты иногда промахиваются. Я — никогда.');if(G.hp<3)G.items.push({k:'p',x:W+30,y:H*.5,t:0,dead:false})}
+ if(!c.boss&&G.t>=c.len+2&&!G.dead){chapterDone();return}
+ if(G.arrive>=0){G.arrive+=dt;if(G.arrive>7&&!G.dead){chapterDone();return}}
+ if(!G.dead){const ky=(keys.ArrowDown||keys.KeyS?1:0)-(keys.ArrowUp||keys.KeyW?1:0),kx=(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0),oy=S.y;
+  if(kx||ky){target=null;const n=Math.hypot(kx,ky);S.x+=kx/n*200*dt;S.y+=ky/n*200*dt}
+  else if(target){const dx=target.x-S.x,dy=target.y-S.y,d=Math.hypot(dx,dy),m=Math.min(d,520*dt);if(d>.5){S.x+=dx/d*m;S.y+=dy/d*m}}
+  const B0=G.boss,mx=B0&&!B0.dead?Math.min(W*.6,B0.x-90*bS()-60*ss):W*.6;S.x=cl(S.x,40,Math.max(40,mx));S.y=cl(S.y,60,H-72);S.vy+=((S.y-oy)/dt-S.vy)*Math.min(1,dt*8);
+  if(Math.random()<dt*14)G.fx.push({k:'puff',x:S.x-42*ss,y:S.y+12*ss+R(-3,3),vx:-v,vy:0,l:R(.6,1),m:0,r:R(4,8)});
+  G.cd-=dt;if(G.cd<=0){let tg=null,bd=1e9;for(const e of G.cads)if(!e.dead&&e.x>S.x+20&&e.x<W+10){const d=Math.hypot(e.x-S.x,e.y-S.y);if(d<bd){bd=d;tg=e}}
+   const B=G.boss;if(!tg&&B&&!B.dead&&B.x<W-10)tg=B;
+   if(tg){const sx=S.x+44*ss,sy=S.y-10*ss,a=cl(Math.atan2(tg.y-sy,tg.x-sx),-.5,.5);G.balls.push({x:sx,y:sy,vx:Math.cos(a)*430,vy:Math.sin(a)*430,dead:false});G.cd=B&&!B.dead?.45:.65;noise(.2,.08,'lowpass',600,80);G.fx.push({k:'smoke',x:sx,y:sy,vx:-v*.5,vy:-10,l:.5,m:0,r:5})}else G.cd=.1}}
+ for(const s of G.stars){s.x-=v*dt;s.ph+=dt;if(G.dead)continue;
+  const dx=S.x-s.x,dy=S.y-14*ss-s.y,d=Math.hypot(dx,dy);if(d<30*ss+12){s.dead=true;getStar(s)}else if(G.wind>0&&d<130){s.x+=dx/d*280*dt;s.y+=dy/d*280*dt}}
+ G.stars=G.stars.filter(s=>!s.dead&&s.x>-30);
+ for(const k of G.clouds){k.x-=v*dt;k.t+=dt;k.y=k.y0+Math.sin(k.t*1.3)*6;
+  if(k.bolt){k.c+=dt;const ph=k.c%2.6;k.charge=ph>1.5&&ph<2.3;k.zap=ph>=2.3;if(k.zap&&!k.zs&&k.x>0&&k.x<W){crack();bg.flash=.22}k.zs=k.zap;
+   if(k.zap&&!G.dead&&Math.abs(S.x-k.x)<30*ss&&S.y>k.y)hurt()}
+  if(!G.dead&&shipHit(k.x,k.y,k.r*.7))hurt()}
+ G.clouds=G.clouds.filter(k=>k.x>-k.r*2);
+ for(const e of G.cads){e.t+=dt;e.x-=(v+30)*dt;e.y=e.y0+Math.sin(e.t*2+e.ph)*28;e.hit-=dt;
+  if(ci>0&&!G.dead&&e.x<W-10&&e.x>S.x+70){e.cd-=dt;if(e.cd<=0){e.cd=R(2,3.2);aim(e.x-16,e.y,150+ci*18,1,0)}}
+  if(!G.dead&&!e.dead&&G.inv<=0&&shipHit(e.x,e.y,12)){e.dead=true;blast(e.x,e.y,1);hurt()}}
+ G.cads=G.cads.filter(e=>!e.dead&&e.x>-40);
+ for(const o of G.orbs){o.x+=o.vx*dt;o.y+=o.vy*dt;if(!G.dead&&G.inv<=0&&shipHit(o.x,o.y,5)){o.dead=true;hurt()}}
+ G.orbs=G.orbs.filter(o=>!o.dead&&o.x>-20&&o.x<W+60&&o.y>-20&&o.y<H+20);
+ const B=G.boss,bs=bS();
+ for(const b of G.balls){b.x+=b.vx*dt;b.y+=b.vy*dt;
+  for(const e of G.cads)if(!e.dead&&Math.hypot(e.x-b.x,e.y-b.y)<18){b.dead=true;e.hit=.08;if(--e.hp<=0){e.dead=true;blast(e.x,e.y,1);G.kos++}break}
+  if(!b.dead&&B&&!B.dead&&Math.abs(b.x-B.x)<92*bs&&b.y-B.y>-90*bs&&b.y-B.y<30*bs){b.dead=true;B.hit=.08;B.hp--;sparkle(b.x,b.y,'#bfe8ff',4);if(B.hp<=0)bossDown()}}
+ G.balls=G.balls.filter(b=>!b.dead&&b.x<W+20&&b.y>-20&&b.y<H+20);
+ if(B){B.t+=dt;B.hit-=dt;
+  if(B.dead){B.y+=70*dt;B.x+=40*dt;if(B.y>H+160)G.boss=null}
+  else{B.x+=(W-100*bs-6-B.x)*Math.min(1,dt*1.2);B.y=H*.42+Math.sin(B.t*.7)*H*.17;
+   if(B.lance){const L=B.lance;L.t+=dt;if(L.t>.9&&!L.z){L.z=true;crack();bg.flash=.2}if(L.z&&!G.dead&&L.y>S.y-50*ss&&L.y<S.y+16*ss&&S.x<B.x-90*bs)hurt();if(L.t>1.25)B.lance=null}
+   B.cd-=dt;if(B.cd<=0&&B.x<W){const half=B.hp<B.max/2;if(half&&!B.half){B.half=true;say('vika','Ты не получишь ни звёзд, ни принцессу!')}
+    B.mode=(B.mode+1)%3;B.cd=half?1.6:2.3;
+    if(B.mode===0)aim(B.x-90*bs,B.y-10*bs,165,4,.24);else if(B.mode===1)B.lance={t:0,y:S.y-14*ss,z:false};
+    else for(let i=0;i<3;i++)G.cads.push(mkCad(B.x-30*bs,cl(B.y-40+i*40,50,H-90)))}
+   if(!G.dead&&S.x+50*ss>B.x-90*bs&&Math.abs(S.y-B.y)<60*bs)hurt()}}
+ for(const g of G.gusts){g.x-=v*dt;if(!G.dead&&S.x>g.x&&S.x<g.x+g.w&&Math.abs(S.y-g.y)<g.h/2+10){G.wind=3.5;if(!g.used){g.used=true;whoosh()}}}
+ G.gusts=G.gusts.filter(g=>g.x>-g.w);
+ for(const it of G.items){it.x-=v*dt;it.t+=dt;if(G.dead)continue;
+  if(Math.hypot(S.x-it.x,S.y-14*ss-it.y)<34*ss+10){it.dead=true;
+   if(it.k==='p'){G.hp=Math.min(3,G.hp+1);G.pops.push({x:it.x,y:it.y,s:'Заплатка! +1',t:0});tone(520,.1,'triangle',.06);tone(780,.15,'triangle',.06,0,.1)}
+   else{if(!save.notes.includes(it.id)){save.notes.push(it.id);persist()}[72,76,79,84].forEach((m,j)=>note(m,j*.09));showNote(it.id)}}}
+ G.items=G.items.filter(it=>!it.dead&&it.x>-30);
+ for(const ch of G.chain){ch.t-=dt;if(ch.t<=0){ch.done=true;blast(ch.x,ch.y,2);G.shake=Math.max(G.shake,6)}}
+ G.chain=G.chain.filter(ch=>!ch.done);
+ const k=Math.max(0,1-2.5*dt);
+ for(const f of G.fx){f.m+=dt;f.x+=f.vx*dt;f.y+=f.vy*dt;if(f.k==='chip')f.vy+=300*dt;else if(f.k!=='puff'){f.vx*=k;f.vy*=k}}
+ G.fx=G.fx.filter(f=>f.m<f.l);for(const p of G.pops)p.t+=dt;G.pops=G.pops.filter(p=>p.t<1)}
+
+/* ---------- drawing helpers ---------- */
+function circ(x,y,r){ctx.beginPath();ctx.arc(x,y,Math.max(0,r),0,TAU);ctx.fill()}
+function rr(x,y,w,h,r){ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,w,h,r);else ctx.rect(x,y,w,h);ctx.fill()}
+function starP(x,y,r,rot){ctx.beginPath();for(let i=0;i<10;i++){const a=rot+i*Math.PI/5,q=i%2?r*.45:r;ctx.lineTo(x+Math.cos(a)*q,y+Math.sin(a)*q)}ctx.closePath()}
+function heart(x,y,s){ctx.beginPath();ctx.moveTo(x,y+s*.3);ctx.bezierCurveTo(x,y,x-s*.5,y,x-s*.5,y+s*.3);ctx.bezierCurveTo(x-s*.5,y+s*.6,x,y+s*.8,x,y+s);ctx.bezierCurveTo(x,y+s*.8,x+s*.5,y+s*.6,x+s*.5,y+s*.3);ctx.bezierCurveTo(x+s*.5,y,x,y,x,y+s*.3);ctx.fill()}
+function cloudPath(sh,x,y,s,dy){ctx.beginPath();for(const p of sh){const cx=x+p.x*s,cy=y+(p.y+dy)*s,r=p.r*s;ctx.moveTo(cx+r,cy);ctx.arc(cx,cy,r,0,TAU)}}
+function cloud(sh,x,y,s,top,bot){cloudPath(sh,x,y,s,5);ctx.fillStyle=bot;ctx.fill();cloudPath(sh,x,y,s,0);ctx.fillStyle=top;ctx.fill()}
+function label(s,x,y,size,al,col){ctx.font='700 '+size+'px Nunito,sans-serif';ctx.textAlign=al;ctx.fillStyle='rgba(20,8,30,.5)';ctx.fillText(s,x+1,y+1.5);ctx.fillStyle=col||'#fff';ctx.fillText(s,x,y)}
+function jag(x0,y0,x1,y1){ctx.beginPath();ctx.moveTo(x0,y0);const n=7;for(let i=1;i<n;i++)ctx.lineTo(x0+(x1-x0)*i/n+R(-7,7),y0+(y1-y0)*i/n+R(-4,4));ctx.lineTo(x1,y1);ctx.stroke()}
+const grads=[];function sky(){if(!grads[ci]){const g=ctx.createLinearGradient(0,0,0,H),s=CH[ci].sky;g.addColorStop(0,s[0]);g.addColorStop(.55,s[1]);g.addColorStop(1,s[2]);grads[ci]=g}return grads[ci]}
+
+function drawShip(x,y,t,a,s){ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.scale(s,s);const wind=G&&G.wind>0,b=(wind?14:6)+Math.sin(t*3)*2;
+ ctx.fillStyle='#f3e4cc';ctx.beginPath();ctx.moveTo(4,-60);ctx.quadraticCurveTo(40+(wind?8:0),-34,58,-20);ctx.lineTo(6,-16);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#5b3620';ctx.fillRect(-3,-68,5,62);ctx.fillRect(-24,-58,46,3);
+ ctx.fillStyle='#fff7e8';ctx.beginPath();ctx.moveTo(-22,-56);ctx.lineTo(20,-56);ctx.quadraticCurveTo(20+b,-36,20,-18);ctx.lineTo(-22,-18);ctx.quadraticCurveTo(-22+b*.6,-36,-22,-56);ctx.fill();
+ ctx.fillStyle='#efd2ab';ctx.fillRect(-17,-30,8,7);ctx.fillStyle='#f2b23a';starP(2+b*.4,-38,7,-Math.PI/2);ctx.fill();
+ ctx.fillStyle='#e0455d';ctx.beginPath();ctx.moveTo(-1,-68);ctx.quadraticCurveTo(10,-72+Math.sin(t*8)*2,20,-68+Math.sin(t*8+1)*2);ctx.lineTo(-1,-62);ctx.fill();
+ ctx.strokeStyle='#5b3620';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(44,-12);ctx.lineTo(62,-22);ctx.stroke();
+ ctx.fillStyle='#7a4628';rr(-46,-20,20,14,3);ctx.fillStyle='#ffd77a';ctx.fillRect(-41,-16,5,5);
+ ctx.fillStyle='#8c5532';ctx.beginPath();ctx.moveTo(-48,-8);ctx.lineTo(38,-8);ctx.quadraticCurveTo(50,-9,54,-18);ctx.quadraticCurveTo(50,10,22,16);ctx.lineTo(-30,16);ctx.quadraticCurveTo(-48,12,-48,-8);ctx.fill();
+ ctx.fillStyle='#6a3b20';ctx.beginPath();ctx.moveTo(-45,6);ctx.lineTo(45,6);ctx.quadraticCurveTo(36,14,22,16);ctx.lineTo(-30,16);ctx.quadraticCurveTo(-42,13,-45,6);ctx.fill();
+ ctx.fillStyle='#5b3620';ctx.fillRect(-48,-11,88,3);ctx.fillStyle='#f6c95c';for(const px of[-26,-8,10,28])circ(px,-1,2.2);
+ ctx.fillStyle='#2c4f8c';rr(-36,-24,8,13,2);ctx.fillStyle='#f2c9a2';circ(-32,-27,3.6);
+ ctx.fillStyle='#1f2030';ctx.beginPath();ctx.moveTo(-39,-29);ctx.lineTo(-25,-29);ctx.lineTo(-32,-35);ctx.closePath();ctx.fill();
+ ctx.strokeStyle='#fff';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(-30,-33);ctx.quadraticCurveTo(-26,-40,-21,-38);ctx.stroke();
+ ctx.fillStyle='#b9c2cf';circ(24,-14,5);ctx.beginPath();ctx.moveTo(20,-17);ctx.lineTo(21,-22);ctx.lineTo(24,-18);ctx.moveTo(25,-18);ctx.lineTo(28,-22);ctx.lineTo(28.5,-16);ctx.fill();
+ ctx.fillStyle='#2b2b33';rr(30,-14,12,5,2);
+ ctx.fillStyle='#3fbf5f';circ(-14,-62,3.6);ctx.fillStyle='#e8473a';circ(-12,-64,2.2);
+ ctx.strokeStyle='#5b3620';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(56,-19);ctx.lineTo(56,-14);ctx.stroke();ctx.fillStyle='#3b2a1c';rr(52,-14,8,10,2);
+ ctx.globalCompositeOperation='lighter';ctx.fillStyle='rgba(255,215,90,.35)';circ(56,-9,12+Math.sin(t*5)*2);ctx.fillStyle='#ffe98a';circ(56,-9,3);ctx.globalCompositeOperation='source-over';
+ ctx.restore()}
+function drawCadet(e,t){ctx.save();ctx.translate(e.x,e.y);const w=e.hit>0;
+ ctx.fillStyle='rgba(150,225,255,.5)';circ(17,1,5+Math.sin(t*30));
+ ctx.fillStyle=w?'#fff':'#34405a';ctx.beginPath();ctx.moveTo(-20,1);ctx.quadraticCurveTo(-4,-7,16,-3);ctx.lineTo(16,5);ctx.quadraticCurveTo(-4,7,-20,1);ctx.fill();
+ ctx.fillStyle=w?'#fff':'#e3e8f0';ctx.beginPath();ctx.moveTo(-4,-3);ctx.lineTo(10,-22);ctx.lineTo(13,-3);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#c8324a';ctx.beginPath();ctx.moveTo(4.5,-10);ctx.lineTo(11.4,-14);ctx.lineTo(11.8,-10);ctx.lineTo(3,-6);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#f0c9a4';circ(0,-6,3.2);ctx.fillStyle='#1e2433';ctx.fillRect(-3.5,-10.5,7,3);ctx.restore()}
+function drawBoss(B,t){const s=bS();ctx.save();ctx.translate(B.x,B.y);ctx.scale(s,s);const w=B.hit>0;
+ ctx.fillStyle='rgba(38,42,58,.9)';for(let i=0;i<6;i++)circ(-80+i*32,30+Math.sin(t*2+i)*3,22);
+ for(const mx of[-40,10,55]){ctx.fillStyle='#1b2030';ctx.fillRect(mx-2,-94,4,88);ctx.fillStyle=w?'#fff':'#454c5e';ctx.beginPath();ctx.moveTo(mx+18,-86);ctx.lineTo(mx-18,-86);ctx.quadraticCurveTo(mx-30,-58,mx-18,-28);ctx.lineTo(mx+18,-28);ctx.closePath();ctx.fill()}
+ ctx.strokeStyle='#ffd34d';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(14,-78);ctx.lineTo(4,-58);ctx.lineTo(14,-58);ctx.lineTo(4,-36);ctx.stroke();
+ ctx.fillStyle=w?'#fff':'#2a3142';ctx.beginPath();ctx.moveTo(-96,-14);ctx.quadraticCurveTo(-90,24,-60,28);ctx.lineTo(70,28);ctx.quadraticCurveTo(92,20,90,-10);ctx.lineTo(-96,-14);ctx.fill();
+ ctx.fillStyle='#b3263e';ctx.fillRect(-90,-8,180,5);ctx.fillStyle='#8fe3ff';for(let i=0;i<5;i++)circ(-56+i*28,10,4);
+ ctx.fillStyle='#14171f';ctx.beginPath();ctx.moveTo(-80,-42);ctx.quadraticCurveTo(-86,-24,-79,-14);ctx.lineTo(-70,-14);ctx.quadraticCurveTo(-73,-30,-70,-42);ctx.fill();
+ ctx.fillStyle='#1d2230';rr(-80,-36,10,22,2);ctx.fillStyle='#b3263e';ctx.fillRect(-80,-28,10,2.5);ctx.fillStyle='#efd3c0';circ(-75,-42,4.2);
+ ctx.fillStyle='#14171f';rr(-81,-50,12,4.5,1.5);ctx.fillStyle='#b3263e';ctx.fillRect(-81,-47.5,12,1.5);
+ ctx.strokeStyle='#1d2230';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(-78,-32);ctx.lineTo(-91,-38);ctx.stroke();ctx.restore()}
+function lighthouse(x,y,s,lit,t,princess){ctx.save();ctx.translate(x,y);ctx.scale(s,s);
+ cloud(LH_CLOUD,0,30,1,'#eef0ff','#b9bfe0');
+ const tw=()=>{ctx.beginPath();ctx.moveTo(-18,24);ctx.lineTo(-11,-110);ctx.lineTo(11,-110);ctx.lineTo(18,24);ctx.closePath()};
+ tw();ctx.fillStyle='#f7f2ea';ctx.fill();ctx.save();tw();ctx.clip();ctx.fillStyle='#e8667a';for(const yy of[-86,-46,-6])ctx.fillRect(-20,yy,40,16);ctx.restore();
+ ctx.fillStyle='#3a3f5c';rr(-17,-115,34,5,2);ctx.fillStyle=lit>.5?'#fff3b0':'#c8c2a8';rr(-9,-134,18,19,3);
+ ctx.fillStyle='#e8667a';ctx.beginPath();ctx.moveTo(-13,-134);ctx.lineTo(13,-134);ctx.lineTo(0,-150);ctx.closePath();ctx.fill();
+ ctx.globalCompositeOperation='lighter';const gl=ctx.createRadialGradient(0,-124,2,0,-124,30+lit*50);gl.addColorStop(0,'rgba(255,240,170,'+(.3+.6*lit)+')');gl.addColorStop(1,'rgba(255,240,170,0)');ctx.fillStyle=gl;circ(0,-124,30+lit*50);
+ if(lit>.8){ctx.fillStyle='rgba(255,240,180,.16)';for(const d of[1,-1]){const a=t*.6*d;ctx.beginPath();ctx.moveTo(0,-124);ctx.lineTo(Math.cos(a)*260,-124+Math.sin(a)*60-20);ctx.lineTo(Math.cos(a)*260,-124+Math.sin(a)*60+20);ctx.closePath();ctx.fill()}}
+ ctx.globalCompositeOperation='source-over';
+ if(princess){ctx.fillStyle='#ff9fc0';ctx.beginPath();ctx.moveTo(-24,-110);ctx.lineTo(-14,-110);ctx.lineTo(-19,-126);ctx.closePath();ctx.fill();ctx.fillStyle='#f6d3bd';circ(-19,-129,3.5);ctx.fillStyle='#ffd34d';starP(-19,-134,3,-Math.PI/2);ctx.fill()}
+ ctx.restore()}
+
+function draw(t){const c=CH[ci],v=G?G.v:c.speed;
+ ctx.setTransform(cv.width/W,0,0,cv.height/H,0,0);
+ if(G&&G.shake>0&&!calm)ctx.translate(R(-1,1)*G.shake,R(-1,1)*G.shake);
+ ctx.fillStyle=sky();ctx.fillRect(-20,-20,W+40,H+40);
+ if(c.dots){ctx.fillStyle='#fff';for(const d of bg.dots){ctx.globalAlpha=.35+.35*Math.sin(t*2+d[3]);circ(d[0]*W,d[1]*H,d[2])}ctx.globalAlpha=1}
+ if(c.body==='sun'){const g=ctx.createRadialGradient(W*.76,H*.62,10,W*.76,H*.62,110);g.addColorStop(0,'rgba(255,246,208,.95)');g.addColorStop(1,'rgba(255,246,208,0)');ctx.fillStyle=g;circ(W*.76,H*.62,110);ctx.fillStyle='#fff1c2';circ(W*.76,H*.62,38)}
+ else if(c.body==='moon'){ctx.fillStyle='rgba(245,240,220,.15)';circ(W*.82,70,58);ctx.fillStyle='#f5f0dc';circ(W*.82,70,26);ctx.fillStyle='#e3dcc2';circ(W*.82-8,64,5);circ(W*.82+7,78,4)}
+ const n=c.con.length,lit=G?Math.min(n,Math.floor(G.got/Math.max(1,G.total)*n+1e-6)):0,P=c.con.map(p=>[W*(.06+p[0]*.88),24+p[1]*H*.36]);
+ ctx.strokeStyle='rgba(255,246,214,.6)';ctx.lineWidth=1.5;ctx.beginPath();for(let i=1;i<lit;i++){ctx.moveTo(P[i-1][0],P[i-1][1]);ctx.lineTo(P[i][0],P[i][1])}ctx.stroke();
+ for(let i=0;i<n;i++){if(i<lit){ctx.fillStyle='rgba(255,240,180,'+(.25+(G?G.lit:0)*.4)+')';circ(P[i][0],P[i][1],8);ctx.fillStyle='#fff8d8';starP(P[i][0],P[i][1],4,-Math.PI/2);ctx.fill()}else{ctx.fillStyle='rgba(255,255,255,.28)';circ(P[i][0],P[i][1],1.8)}}
+ for(const k of bg.far){ctx.globalAlpha=.75;cloud(k.sh,k.x,k.y,k.s,c.far,c.far);ctx.globalAlpha=1}
+ if(c.boss&&G&&G.arrive<0)lighthouse(W*.88,H*.6,.3+.3*cl(G.t/c.len,0,1),.25,t,false);
+ for(const k of bg.mid)cloud(k.sh,k.x,k.y,k.s,c.bgc[0],c.bgc[1]);
+ if(bg.flash>0){ctx.fillStyle='rgba(220,235,255,'+bg.flash*1.5+')';ctx.fillRect(0,0,W,H)}
+ if(G&&G.arrive>=0)lighthouse(W+90-Math.min(1,G.arrive/4)*(W*.26+90),H*.66,cl(W/560,.62,1),G.litLevel*Math.min(1,G.arrive/3),t,true);
+ if(G)drawWorld(t);else drawShip(Math.max(70,W*.16),H*.5+Math.sin(t*2)*5,t,Math.sin(t*1.3)*.03,shipS());
+ const fl=c.floor,o=bg.off;ctx.fillStyle=fl[1];for(let x=-((o*.8)%46)-46;x<W+46;x+=46)circ(x,H-44,34);ctx.fillRect(0,H-44,W,44);
+ ctx.fillStyle=fl[0];for(let x=-(o%52)-52;x<W+52;x+=52)circ(x,H-22,32);ctx.fillRect(0,H-22,W,22);
+ if(G&&(st==='play'||st==='pause'||st==='note'))hud(t)}
+function drawWorld(t){const c=CH[ci],S=G.ship,ss=shipS();
+ for(const g of G.gusts){ctx.strokeStyle='rgba(235,245,255,.8)';ctx.lineWidth=2;ctx.setLineDash([22,14]);for(let i=0;i<5;i++){ctx.lineDashOffset=-t*160-i*13;const y=g.y-20+i*10;ctx.beginPath();ctx.moveTo(g.x,y);ctx.quadraticCurveTo(g.x+g.w/2,y-6,g.x+g.w,y);ctx.stroke()}ctx.setLineDash([])}
+ for(const s of G.stars){const r=7+Math.sin(s.ph*4)*1.2;ctx.fillStyle='rgba(255,226,120,.3)';circ(s.x,s.y,r+6);ctx.fillStyle='#ffd84d';starP(s.x,s.y,r,s.ph*.8);ctx.fill();ctx.fillStyle='#fff7cf';circ(s.x,s.y,2.2)}
+ for(const it of G.items){const y=it.y+Math.sin(it.t*2.5)*5;ctx.save();ctx.translate(it.x,y);
+  if(it.k==='b'){ctx.rotate(Math.sin(it.t*1.7)*.25-.3);ctx.fillStyle='rgba(255,240,190,.35)';circ(0,0,18);ctx.fillStyle='rgba(180,236,214,.85)';rr(-6,-8,12,20,4);rr(-3,-14,6,8,2);ctx.fillStyle='#8a5a34';ctx.fillRect(-3,-17,6,4);ctx.fillStyle='#fbf0dc';rr(-3,-4,6,12,1.5);ctx.fillStyle='rgba(255,255,255,.7)';ctx.fillRect(-4,-6,2,10)}
+  else{ctx.fillStyle='#e9d3a6';rr(-10,-10,20,20,4);ctx.strokeStyle='#8a5a34';ctx.setLineDash([3,3]);ctx.lineWidth=1.5;ctx.strokeRect(-7,-7,14,14);ctx.setLineDash([]);ctx.fillStyle='#e0455d';ctx.fillRect(-2,-6,4,12);ctx.fillRect(-6,-2,12,4)}
+  ctx.restore()}
+ for(const k of G.clouds){cloud(k.sh,k.x,k.y,1,k.charge&&Math.sin(t*40)>0?'#c9d6ff':c.storm[0],c.storm[1]);
+  if(k.zap){ctx.strokeStyle='rgba(170,220,255,.5)';ctx.lineWidth=8;jag(k.x,k.y+10,k.x,H-30);ctx.strokeStyle='#fff';ctx.lineWidth=2.5;jag(k.x,k.y+10,k.x,H-30)}}
+ for(const e of G.cads)drawCadet(e,t);
+ const B=G.boss;if(B){drawBoss(B,t);const L=B.lance,bx=B.x-90*bS();
+  if(L&&!L.z){ctx.strokeStyle='rgba(255,107,129,.85)';ctx.lineWidth=1.5;ctx.setLineDash([8,6]);ctx.beginPath();ctx.moveTo(0,L.y);ctx.lineTo(bx,L.y);ctx.stroke();ctx.setLineDash([])}
+  else if(L){ctx.strokeStyle='rgba(160,220,255,.4)';ctx.lineWidth=16;ctx.beginPath();ctx.moveTo(0,L.y);ctx.lineTo(bx,L.y);ctx.stroke();ctx.strokeStyle='#fff';ctx.lineWidth=4;jag(bx,L.y,0,L.y)}}
+ for(const o of G.orbs){ctx.fillStyle='rgba(150,220,255,.35)';circ(o.x,o.y,9);ctx.fillStyle='#eaf9ff';circ(o.x,o.y,4)}
+ for(const b of G.balls){ctx.fillStyle='#2a2a30';circ(b.x,b.y,4);ctx.fillStyle='rgba(255,255,255,.5)';circ(b.x-1.3,b.y-1.3,1.3)}
+ for(const f of G.fx)if(f.k==='puff'||f.k==='smoke'){const q=f.m/f.l;ctx.fillStyle=f.k==='puff'?'rgba(255,255,255,'+(.6*(1-q))+')':'rgba(70,72,84,'+(.5*(1-q))+')';circ(f.x,f.y,f.r*(1+q))}
+ if(!G.dead&&!(G.inv>0&&Math.floor(G.inv*12)%2)){drawShip(S.x,S.y+Math.sin(t*2)*3,t,cl(S.vy/900,-.15,.15),ss);
+  if(G.wind>0){ctx.strokeStyle='rgba(235,245,255,.7)';ctx.lineWidth=1.5;for(let i=0;i<3;i++){const y=S.y-50*ss+i*16,x=S.x-60*ss-((t*300+i*40)%80);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+26,y);ctx.stroke()}}}
+ ctx.globalCompositeOperation='lighter';for(const f of G.fx)if(f.k==='fire'){ctx.globalAlpha=1-f.m/f.l;ctx.fillStyle=f.c;circ(f.x,f.y,f.r*(1-f.m/f.l*.5))}
+ ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+ ctx.fillStyle='#7a4628';for(const f of G.fx)if(f.k==='chip')ctx.fillRect(f.x,f.y,f.r,f.r*.6);
+ for(const p of G.pops){ctx.globalAlpha=1-p.t;label(p.s,p.x,p.y-p.t*28,13,'center')}ctx.globalAlpha=1}
+function hud(t){const c=CH[ci];ctx.setTransform(cv.width/W,0,0,cv.height/H,0,0);
+ ctx.fillStyle='rgba(255,226,120,.35)';circ(20,22,12);ctx.fillStyle='#ffd84d';starP(20,22,9,-Math.PI/2);ctx.fill();
+ label(G.got+'/'+G.total,36,28,16,'left');
+ for(let i=0;i<3;i++){ctx.fillStyle=i<G.hp?'#ff5f7a':'rgba(255,255,255,.3)';heart(16+i*18,38,13)}
+ const x0=Math.max(110,W*.34),x1=W*.72,p=G.arrive>=0?1:c.boss?cl(G.t/c.len,0,1)*.9:cl(G.t/c.len,0,1);
+ ctx.fillStyle='rgba(255,255,255,.35)';rr(x0,20,x1-x0,4,2);ctx.fillStyle='#fff';rr(x0,20,(x1-x0)*p,4,2);ctx.fillStyle='#fff';circ(x0+(x1-x0)*p,22,5);
+ ctx.fillStyle='#ffe98a';rr(x1+6,13,5,13,1.5);ctx.fillStyle='rgba(255,240,170,.4)';circ(x1+8.5,13,6);
+ ctx.fillStyle='rgba(20,8,30,.4)';circ(W-24,24,16);ctx.fillStyle='#fff';rr(W-30,17,4,14,1.5);rr(W-22,17,4,14,1.5);
+ const B=G.boss;if(B&&!B.dead){const w=Math.min(260,W*.62),x=(W-w)/2,y=H-16;ctx.fillStyle='rgba(20,8,30,.5)';rr(x-2,y-2,w+4,9,4.5);ctx.fillStyle='#ff6b81';rr(x,y,w*Math.max(0,B.hp/B.max),5,2.5);label('Флагман «Гроза» · Виктория Чернявка',W/2,y-6,11,'center')}
+ if(G.flash>0){ctx.fillStyle='rgba(255,90,110,'+Math.min(.45,G.flash)+')';ctx.fillRect(0,0,W,H)}}
+
+/* ---------- scenes ---------- */
+function draw1(s,nx){ov.classList.remove('hide');card.className='card'+(s.letter?' letter':'');let h='';
+ if(s.kick)h+='<p class="kick">'+s.kick+'</p>';if(s.h)h+='<h2>'+s.h+'</h2>';for(const p of s.p||[])h+='<p>'+p+'</p>';
+ if(s.sign)h+='<p class="sign">'+s.sign+'</p><span class="seal">'+s.seal+'</span>';
+ const bt=s.btns||[['Дальше',null]];h+='<div class="btns">'+bt.map((b,j)=>'<button class="btn'+(j?' alt':'')+'" type="button">'+b[0]+'</button>').join('')+'</div>';
+ card.innerHTML=h;const bs=card.querySelectorAll('button');bs.forEach((b,j)=>{b.onclick=()=>{audioInit();const f=bt[j][1];if(f)f();else if(nx)nx()}});
+ ov.scrollTop=0;try{bs[0].focus({preventScroll:true})}catch(e){}}
+function scenes(list,done){let i=0;st='story';const nx=()=>{if(i>=list.length){ov.classList.add('hide');if(done)done();return}draw1(list[i++],nx)};nx()}
+const letter=(kick,txt,sign,seal,btn)=>({letter:1,kick,p:txt.split('\n'),sign,seal,btns:btn?[[btn,null]]:null});
+function title(){G=null;st='title';toastEl.classList.remove('on');const b=[['Начать путешествие',newRun]];
+ if(save.ch>0&&save.ch<4)b.unshift(['Продолжить: глава '+(save.ch+1),()=>chapterIntro(save.ch)]);
+ if(save.notes.length)b.push(['Записки из бутылок',()=>showNotes(title)]);
+ draw1({h:'Пиратская сказка в облаках',p:['Капитан Максим-Джек Воробей плывёт по облакам, чтобы вернуть звёзды принцессе Ириночке.','Веди корабль и лови звёзды — каждая играет ноту её песни.'],btns:b},null)}
+function newRun(){save={ch:0,res:[],notes:save.notes.slice(),kos:0};persist();ci=0;scenes(PRO,()=>chapterIntro(0))}
+function chapterIntro(i){ci=i;G=null;scenes([{kick:'Глава '+(i+1),h:CH[i].name,p:[CH[i].intro]},letter('Письмо от принцессы',LIN[i],'Ириночка','И','Поднять паруса')],()=>startCh(i))}
+function chapterDone(){const c=CH[ci],g=G.got,tt=G.total,r=g/Math.max(1,tt);save.res[ci]=[g,tt];hap('ok');save.kos+=G.kos;save.ch=ci+1;persist();
+ if(r>=.9)MEL.forEach((m,j)=>note(m,.3+j*.2));
+ const msg=r>=.9?'Созвездие «'+c.cname+'» загорелось целиком, и песня Ириночки прозвучала до последней ноты.':r>=.6?'Созвездие «'+c.cname+'» почти собрано. Песне не хватило пары нот.':'Созвездие «'+c.cname+'» едва видно — звёзд пока мало.';
+ const list=[{kick:'Глава '+(ci+1)+' пройдена',h:c.name,p:['Звёзд собрано: '+g+' из '+tt+'.',msg]}];
+ if(ci<3)list.push(letter('Ответ капитана',LOUT[ci],'Ваш М.-Дж. Воробей','В',null));
+ G=null;toastEl.classList.remove('on');scenes(list,()=>ci<3?chapterIntro(ci+1):ending())}
+function ending(){let tg=0,tt=0;for(const r of save.res){if(r){tg+=r[0];tt+=r[1]}}const happy=tt>0&&tg/tt>=.7;
+ if(happy)MEL.forEach((m,j)=>note(m+12*(j%2),j*.18));scenes([happy?HAPPY:BITTER],()=>finalCard(tg,tt,happy))}
+function finalCard(tg,tt,happy){st='end';draw1({kick:'Конец сказки',h:happy?'Небо снова светится':'Путешествие продолжается',p:['Звёзд собрано: '+tg+' из '+tt+' ('+Math.round(tg/Math.max(1,tt)*100)+'%).','Записок из бутылок: '+save.notes.length+' из 8. Курсантов сбито: '+save.kos+'.',happy?'Это счастливый финал — один из двух.':'Собери больше 70% звёзд, чтобы увидеть другой финал.'],
+ btns:[['Сыграть снова',newRun],['Записки',()=>showNotes(()=>finalCard(tg,tt,happy))],['В меню',title]]},null)}
+function showNotes(back){const ns=save.notes.slice().sort((a,b)=>a-b);draw1({letter:1,kick:'Записки из бутылок · '+ns.length+' из 8',p:ns.length?ns.map(i=>'— '+NOTES[i]):['Пока ни одной. Ищи бутылки среди облаков.'],btns:[['Назад',back]]},null)}
+function showNote(id){st='note';hap('med');draw1({letter:1,kick:'Записка из бутылки · '+(id+1)+' из 8',p:[NOTES[id]],btns:[['Плыть дальше',()=>{ov.classList.add('hide');st='play'}]]},null)}
+function pause(on){if(on&&st==='play'){st='pause';keys={};drag=null;draw1({kick:'Глава '+(ci+1),h:'Пауза',p:[CH[ci].name+'. Звёзд: '+G.got+' из '+G.total+'.'],btns:[['Продолжить',()=>{ov.classList.add('hide');st='play'}],['Начать главу заново',()=>startCh(ci)],['В меню',title]]},null)}
+ else if(!on&&st==='pause'){ov.classList.add('hide');st='play'}}
+function wreck(){st='wreck';toastEl.classList.remove('on');draw1({kick:'Глава '+(ci+1),h:'«Ласточка» сбита с курса',p:['Попугай Румб: «Кар! Паруса в клочья, но киль цел. Попробуем ещё раз?»'],btns:[['Ещё раз',()=>startCh(ci)],['В меню',title]]},null)}
+
+/* ---------- input & loop ---------- */
+function lp(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H}}
+cv.addEventListener('pointerdown',e=>{if(st!=='play')return;const p=lp(e);if(Math.hypot(p.x-(W-24),p.y-24)<26){pause(true);return}
+ e.preventDefault();drag={id:e.pointerId,lx:p.x,ly:p.y};try{cv.setPointerCapture(e.pointerId)}catch(_){}if(e.pointerType==='mouse')target={x:p.x,y:p.y+14}});
+cv.addEventListener('pointermove',e=>{if(st!=='play'||!G)return;const p=lp(e);if(e.pointerType==='mouse'){target={x:p.x,y:p.y+14};return}
+ if(drag&&drag.id===e.pointerId){const b=target||{x:G.ship.x,y:G.ship.y};target={x:cl(b.x+(p.x-drag.lx)*1.25,40,W*.6),y:cl(b.y+(p.y-drag.ly)*1.25,60,H-72)};drag.lx=p.x;drag.ly=p.y}});
+const up=e=>{if(drag&&drag.id===e.pointerId)drag=null};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+addEventListener('keydown',e=>{const c=e.code||'';keys[c]=true;if(c==='KeyP'||c==='Escape')pause(st==='play');else if(st==='play'&&(c.startsWith('Arrow')||c==='Space'))e.preventDefault()});
+addEventListener('keyup',e=>{keys[e.code||'']=false});
+addEventListener('blur',()=>{keys={};pause(true)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause(true)});
+function frame(ts){const dt=cl((ts-last)/1000||0,.001,.033);last=ts;
+ if(st!=='pause'&&st!=='note'){bgUpdate(dt,G?G.v:CH[ci].speed);if(G&&st==='play')update(dt)}
+ if(toastT>0){toastT-=dt;if(toastT<=0)toastEl.classList.remove('on')}
+ draw(ts/1000);requestAnimationFrame(frame)}
+title();requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
